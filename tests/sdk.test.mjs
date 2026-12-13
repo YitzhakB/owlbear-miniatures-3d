@@ -56,3 +56,24 @@ test('deleted miniatures, locked miniatures and owner-only restrictions leave no
   mock.permissions({role:'GM'}); await tick(70); assert.equal(mock.local.length,2);
   await mock.obr.scene.items.deleteItems([mini.id]); await tick(70); assert.equal(mock.local.length,0);
 });
+
+test('native control rotation changes the model even when the control stays in the same position', async t => {
+  const {mock,mini,knob} = await fixture(t);
+  await mock.obr.player.select([knob.id]);
+  await mock.rotateHandle(knob.id,90); await tick(100);
+  assert.equal(mock.shared[0].metadata[KEY].yaw,90);
+  assert.ok(mock.shared[0].image.url.endsWith('warrior-18.png'));
+  assert.deepEqual(mock.shared[0].position,mini.position);
+  await tick(300);
+  assert.equal(mock.local.find(i => i.id === knob.id).rotation,0);
+  assert.equal(mock.shared[0].metadata[KEY].yaw,90);
+});
+test('a native drag with no local change event is still applied to the model', async t => {
+  const {mock,mini,knob} = await fixture(t);
+  await mock.obr.player.select([knob.id]);
+  mock.nativeDrag(knob.id,{x:mini.position.x+108,y:mini.position.y});
+  await tick(350);
+  assert.equal(mock.shared[0].metadata[KEY].yaw,90);
+  assert.ok(mock.shared[0].image.url.endsWith('warrior-18.png'));
+  assert.deepEqual(mock.shared[0].position,mini.position);
+});

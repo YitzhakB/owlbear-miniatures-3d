@@ -35,6 +35,8 @@ export function createMock() {
   }
   return { obr, builders: { buildImage: (image, grid) => builder('IMAGE',image,grid), buildShape: () => builder('SHAPE') },
     get shared() { return structuredClone(shared); }, get local() { return structuredClone(local); }, get tool() { return tool; },
+    nativeDrag(id, pos) { local.find(i => i.id === id).position = structuredClone(pos); },
+    async rotateHandle(id, rotation) { await obr.scene.local.updateItems([id], drafts => drafts.forEach(d => d.rotation = rotation)); },
     async drag(id, pos) { await obr.scene.local.updateItems([id], drafts => drafts.forEach(d => d.position = pos)); },
     async move(id, pos) { await obr.scene.items.updateItems([id], drafts => drafts.forEach(d => d.position = pos)); },
     async rotate(id, angle, user = 'me') { const item = shared.find(i => i.id === id); item.rotation = angle; item.lastModifiedUserId = user; emit('shared'); },
