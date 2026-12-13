@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 export function createMock() {
   let sceneReady = true, shared = [], local = [], selection = [], tool;
+  let popover=null, opens=0, closes=0;
   let mode, activeMode, activeTool = 'rodeo.owlbear.tool/move', viewportPosition = {x:0,y:0};
   let role = 'GM', ownerOnly = false, canUpdate = true;
   const events = { shared: new Set(), local: new Set(), player: new Set(), ready: new Set(), grid: new Set(), tool: new Set() };
@@ -30,6 +31,7 @@ export function createMock() {
       getActiveTool:async()=>activeTool,getActiveToolMode:async()=>activeMode,
       activateMode:async(toolId,modeId)=>{activeTool=toolId;activeMode=modeId;},onToolChange:subscribe('tool') },
     viewport: { getWidth: async () => 1000, getHeight: async () => 800, inverseTransformPoint: async p => p, transformPoint:async p=>p,getScale:async()=>1,getPosition:async()=>({...viewportPosition}),setPosition:async p=>{viewportPosition={...p};} },
+    popover:{open:async value=>{popover=structuredClone(value);opens++;},close:async()=>{popover=null;closes++;}},
     notification: { show: async message => { throw Error(message); } },
   };
   function builder(type, image, grid) {
@@ -38,6 +40,7 @@ export function createMock() {
     return proxy;
   }
   return { obr, builders: { buildImage: (image, grid) => builder('IMAGE',image,grid), buildShape: () => builder('SHAPE'), buildBillboard: (image,grid) => builder('BILLBOARD',image,grid) },
+    get popover(){return structuredClone(popover);},get opens(){return opens;},get closes(){return closes;},
     get mode(){return mode;},get activeMode(){return activeMode;},get viewportPosition(){return viewportPosition;},
     get shared() { return structuredClone(shared); }, get local() { return structuredClone(local); }, get tool() { return tool; },
     nativeDrag(id, pos) { local.find(i => i.id === id).position = structuredClone(pos); },
