@@ -1,0 +1,45 @@
+import { randomUUID } from 'node:crypto';
+export function createMock() {
+  let sceneReady = true, shared = [], local = [], selection = [], tool;
+  let role = 'GM', ownerOnly = false, canUpdate = true;
+  const events = { shared: new Set(), local: new Set(), player: new Set(), ready: new Set(), grid: new Set() };
+  const subscribe = key => cb => { events[key].add(cb); return () => events[key].delete(cb); };
+  const emit = key => { const value = key === 'shared' ? shared : key === 'local' ? local : key === 'ready' ? sceneReady : { role, selection }; for (const cb of events[key]) cb(structuredClone(value)); };
+  const api = key => ({
+    getItems: async ids => structuredClone((key === 'shared' ? shared : local).filter(i => !ids || ids.includes(i.id))),
+    addItems: async values => { (key === 'shared' ? shared : local).push(...structuredClone(values)); emit(key); },
+    updateItems: async (ids, update) => {
+      if (!sceneReady) throw Error('scene not ready');
+      const values = key === 'shared' ? shared : local;
+      const drafts = values.filter(i => ids.includes(i.id));
+      update(drafts); drafts.forEach(i => i.lastModifiedUserId = 'me');
+      emit(key);
+    },
+    deleteItems: async ids => { if (key === 'shared') shared = shared.filter(i => !ids.includes(i.id)); else local = local.filter(i => !ids.includes(i.id)); emit(key); },
+    onChange: subscribe(key),
+  });
+  const obr = {
+    player: { id: 'me', getSelection: async () => selection, getRole: async () => role,
+      hasPermission: async p => p === 'CHARACTER_OWNER_ONLY' ? ownerOnly : canUpdate,
+      select: async ids => { selection = ids; emit('player'); }, onChange: subscribe('player') },
+    scene: { isReady: async () => sceneReady, onReadyChange: subscribe('ready'),
+      grid: { getDpi: async () => 150, onChange: subscribe('grid') }, items: api('shared'), local: api('local') },
+    tool: { create: async v => { tool = v; }, remove: async () => { tool = null; } },
+    viewport: { getWidth: async () => 1000, getHeight: async () => 800, inverseTransformPoint: async p => p },
+    notification: { show: async message => { throw Error(message); } },
+  };
+  function builder(type, image, grid) {
+    const item = { id: randomUUID(), type, image, grid, metadata: {}, scale: {x:1,y:1}, position: {x:0,y:0}, rotation: 0, createdUserId:'me', lastModifiedUserId:'me', visible:true, locked:false };
+    const proxy = new Proxy({}, { get: (_, key) => key === 'build' ? () => structuredClone(item) : value => { item[key] = value; return proxy; } });
+    return proxy;
+  }
+  return { obr, builders: { buildImage: (image, grid) => builder('IMAGE',image,grid), buildShape: () => builder('SHAPE') },
+    get shared() { return structuredClone(shared); }, get local() { return structuredClone(local); }, get tool() { return tool; },
+    async drag(id, pos) { await obr.scene.local.updateItems([id], drafts => drafts.forEach(d => d.position = pos)); },
+    async move(id, pos) { await obr.scene.items.updateItems([id], drafts => drafts.forEach(d => d.position = pos)); },
+    async rotate(id, angle, user = 'me') { const item = shared.find(i => i.id === id); item.rotation = angle; item.lastModifiedUserId = user; emit('shared'); },
+    ready(value) { sceneReady = value; if (!value) local = []; emit('ready'); },
+    permissions(values) { ({ role = role, ownerOnly = ownerOnly, canUpdate = canUpdate } = values); emit('player'); },
+  };
+}
+export const tick = ms => new Promise(resolve => setTimeout(resolve, ms));
