@@ -2,11 +2,13 @@ import { KEY, CONTROL, normalize, frameIndex, framePath, isMini, tokenPatch, rin
 
 // All artwork is a view of the same static GLB. Only the orientation is shared;
 // the selection ring and its draggable handle exist on the current client.
-export async function install(obr, { buildImage, buildShape }, base) {
+export async function install(obr, { buildImage, buildShape, buildBillboard }, base) {
   let ready = false, epoch = 0, items = [], selection = [], dpi = 150;
   let role = 'PLAYER', canUpdate = false, ownerOnly = true;
   let control = null, syncing = false, stopped = false, busyAdding = false;
-  let syncTimer, settleTimer, pendingYaw = null, writingYaw = false, polling = false;
+  let syncTimer, settleTimer, pendingYaw = null, writingYaw = null, polling = false;
+  let gesture = null, panGesture = null;
+  const MOVE = 'rodeo.owlbear.tool/move', ROTATE = `${KEY}/rotate`;
   const nativeTimers = new Map(), subscriptions = [];
   const url = path => new URL(path, base).href;
   const report = e => {
@@ -26,6 +28,7 @@ export async function install(obr, { buildImage, buildShape }, base) {
     clearTimeout(settleTimer);
     const old = control;
     control = null;
+    gesture = panGesture = null;
     pendingYaw = null;
     if (old && ready) await obr.scene.local.deleteItems([old.ringId, old.handleId]);
   }
@@ -49,27 +52,30 @@ export async function install(obr, { buildImage, buildShape }, base) {
         const ring = shape('Aro de orientación 3D', geo.radius * 2, geo.center)
           .fillOpacity(0).strokeColor('#e8bb72').strokeWidth(2).strokeOpacity(.85)
           .locked(true).disableHit(true).metadata({ [CONTROL]: { miniId: mini.id, part: 'ring' } }).build();
-        const handle = shape('Arrastra para girar la miniatura', Math.max(12, dpi * .11), geo.handle)
-          .fillColor('#e8bb72').fillOpacity(1).strokeColor('#25222c').strokeWidth(2)
-          .locked(false).disableHit(false).metadata({ [CONTROL]: { miniId: mini.id, part: 'handle' } }).build();
+        const handle = buildBillboard({url:url('rotate.svg'),width:48,height:48,mime:'image/svg+xml'},
+          {dpi,offset:{x:24,y:24}}).name('Arrastra para girar la miniatura')
+          .position(geo.handle).layer('CONTROL').disableAutoZIndex(true).zIndex(1001)
+          .locked(true).disableHit(false).metadata({ [CONTROL]: { miniId: mini.id, part: 'handle' } }).build();
+        await activateRotationMode();
         control = { miniId: mini.id, ringId: ring.id, handleId: handle.id, expected: geo.handle, expectedRotation: 0, rotationAnchor: null, dragging: false };
         await obr.scene.local.addItems([ring, handle]);
         if (epoch !== version) return;
       } else {
+        await activateRotationMode();
         const current = control;
         // Selection changes can arrive before the native drag's change event.
         // Observe the host position before syncing, or this refresh would put
         // the knob back at the old angle and erase the user's drag.
         const local = await obr.scene.local.getItems([current.handleId]);
         if (control !== current || !isActive() || epoch !== version) return;
-        handleControls(local);
+        if (!gesture) handleControls(local);
         // While the small knob is being dragged, its position belongs to Owlbear.
         // Do not fight its native drag operation with programmatic pointer moves.
         if (!current.dragging) { current.expected = geo.handle; current.expectedRotation = 0; current.rotationAnchor = null; }
         await obr.scene.local.updateItems([current.ringId, current.handleId], drafts => {
           for (const d of drafts) {
             if (d.id === current.ringId) { d.position = geo.center; d.width = d.height = geo.radius * 2; }
-            else if (!current.dragging) { d.position = geo.handle; d.rotation = 0; d.width = d.height = Math.max(12, dpi * .11); }
+            else if (!current.dragging) { d.position = geo.handle; d.rotation = 0; d.grid.dpi = dpi; }
           }
         });
       }
@@ -80,10 +86,9 @@ export async function install(obr, { buildImage, buildShape }, base) {
     if (isActive()) syncTimer = setTimeout(safe(syncControls), 30);
   }
 
-  async function flushYaw() {
-    if (writingYaw) return;
-    writingYaw = true;
-    try {
+  function flushYaw() {
+    if (writingYaw) return writingYaw;
+    writingYaw = (async () => {
       while (pendingYaw && isActive()) {
         const { id, yaw, version } = pendingYaw;
         pendingYaw = null;
@@ -94,17 +99,89 @@ export async function install(obr, { buildImage, buildShape }, base) {
           if (version !== epoch) return;
           for (const d of drafts) {
             if (!isMini(d) || !editable(d)) continue;
-            d.metadata[KEY] = { ...d.metadata[KEY], yaw: normalize(Math.round(yaw / 5) * 5), version: 2 };
+            d.metadata[KEY] = { ...d.metadata[KEY], yaw: normalize(Math.round(yaw / 5) * 5), version: 3 };
             d.image = { ...d.image, url: url(framePath(yaw)) };
             d.rotation = 0;
           }
         });
       }
-    } finally { writingYaw = false; }
+    })().finally(() => { writingYaw = null; });
+    return writingYaw;
   }
 
+  async function activateRotationMode() {
+    if (await obr.tool.getActiveTool() === MOVE && await obr.tool.getActiveToolMode() !== ROTATE) {
+      await obr.tool.activateMode(MOVE, ROTATE);
+    }
+  }
+  function beginRotation(event) {
+    if (!isActive() || !control || event.target?.id !== control.handleId) return false;
+    const mini = items.find(i => i.id === control.miniId);
+    if (!mini || !editable(mini)) return false;
+    clearTimeout(settleTimer);
+    gesture = { miniId:mini.id, initialYaw:Number(mini.metadata[KEY].yaw)||0, version:epoch };
+    control.dragging = true;
+    return true;
+  }
+  async function rotatePointer(event) {
+    const drag = gesture, current = control;
+    if (!drag || !current || drag.version !== epoch) return;
+    const mini = items.find(i => i.id === drag.miniId);
+    if (!mini || !editable(mini)) return;
+    if (Math.hypot(event.pointerPosition.x-mini.position.x,event.pointerPosition.y-mini.position.y)<1) return;
+    const yaw = pointerYaw(mini.position,event.pointerPosition);
+    const radius = ringGeometry(mini,dpi).radius, a=yaw*Math.PI/180;
+    const point = {x:mini.position.x+Math.sin(a)*radius,y:mini.position.y-Math.cos(a)*radius};
+    current.expected=point; current.expectedRotation=0;
+    pendingYaw={id:mini.id,yaw,version:epoch};
+    // Pointer events directly change the model. The knob is visual feedback;
+    // it is never moved by the native item transformer.
+    await Promise.all([
+      flushYaw(),
+      obr.scene.local.updateItems([current.handleId],drafts=>{for(const d of drafts){d.position=point;d.rotation=0;}}),
+    ]);
+  }
+  async function endRotation(event, cancel=false) {
+    const drag=gesture;
+    if (!drag) return;
+    if(cancel) {pendingYaw={id:drag.miniId,yaw:drag.initialYaw,version:drag.version};await flushYaw();}
+    else if(event) await rotatePointer(event);
+    if(gesture!==drag) return;
+    gesture=null;
+    if(control) control.dragging=false;
+    scheduleControls();
+  }
+  // Empty-space drags retain map panning if the host routes them to this mode.
+  async function panPointer(event) {
+    const pan=panGesture;
+    if(!pan) return;
+    const start=await pan.start;
+    const point=await obr.viewport.transformPoint(event.pointerPosition);
+    if(pan!==panGesture) return;
+    await obr.viewport.setPosition({x:start.position.x+point.x-start.pointer.x,y:start.position.y+point.y-start.pointer.y});
+  }
+  await obr.tool.createMode({
+    id:ROTATE,
+    icons:[{icon:url('icon.svg'),label:'Mover y girar miniaturas 3D',filter:{activeTools:[MOVE]}}],
+    // Everything except our own knob uses Owlbear's normal move/rotate behavior.
+    preventDrag:{target:[{key:['metadata',CONTROL,'part'],value:'handle',operator:'!='}]},
+    cursors:[{cursor:'grab',filter:{target:[{key:['metadata',CONTROL,'part'],value:'handle'}]}}],
+    onToolClick:(_,event)=>event.target?.id===control?.handleId ? false : true,
+    onToolDown:(_,event)=>{beginRotation(event);},
+    onToolDragStart:(_,event)=>{
+      if(gesture || beginRotation(event)) return;
+      if(!event.target) panGesture={start:Promise.all([obr.viewport.getPosition(),obr.viewport.transformPoint(event.pointerPosition)]).then(([position,pointer])=>({position,pointer}))};
+    },
+    onToolDragMove:safe(async(_,event)=>{if(gesture) await rotatePointer(event);else await panPointer(event);}),
+    onToolDragEnd:safe(async(_,event)=>{if(gesture) await endRotation(event);else {await panPointer(event);panGesture=null;}}),
+    onToolUp:safe(async(_,event)=>{if(gesture) await endRotation(event);}),
+    onToolDragCancel:safe(async()=>{await endRotation(null,true);panGesture=null;}),
+    onDeactivate:safe(async()=>{await endRotation(null,true);panGesture=null;}),
+  });
+  subscriptions.push(obr.tool.onToolChange(()=>scheduleControls()));
+
   function handleControls(local) {
-    if (!isActive() || !control) return;
+    if (!isActive() || !control || gesture) return;
     const knob = local.find(i => i.id === control.handleId);
     const mini = items.find(i => i.id === control.miniId);
     if (!knob || !mini || !editable(mini)) return;
@@ -141,7 +218,7 @@ export async function install(obr, { buildImage, buildShape }, base) {
   // Read the host's current control state while a miniature is selected, without
   // capturing pointer events or replacing Owlbear's movement/panning tools.
   const pollTimer = setInterval(() => {
-    if (!isActive() || !control || syncing || polling) return;
+    if (!isActive() || !control || gesture || syncing || polling) return;
     polling = true;
     const version = epoch, handleId = control.handleId;
     obr.scene.local.getItems([handleId]).then(local => {
@@ -191,7 +268,7 @@ export async function install(obr, { buildImage, buildShape }, base) {
     for (const timer of nativeTimers.values()) clearTimeout(timer);
     nativeTimers.clear();
     // If a scene is being unloaded its local items disappear automatically.
-    if (!value) { ready = false; control = null; items = []; pendingYaw = null; return; }
+    if (!value) { ready = false; control = null; gesture=panGesture=null; items = []; pendingYaw = null; return; }
     ready = true;
     const version = epoch;
     const result = await Promise.all([
@@ -238,5 +315,6 @@ export async function install(obr, { buildImage, buildShape }, base) {
     subscriptions.forEach(unsubscribe => unsubscribe());
     await clearControls();
     await obr.tool.remove(`${KEY}/add`);
+    await obr.tool.removeMode(ROTATE);
   }};
 }
