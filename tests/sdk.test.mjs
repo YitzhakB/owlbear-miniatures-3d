@@ -77,3 +77,40 @@ test('a native drag with no local change event is still applied to the model', a
   assert.ok(mock.shared[0].image.url.endsWith('warrior-18.png'));
   assert.deepEqual(mock.shared[0].position,mini.position);
 });
+
+test('dragging the large screen-space knob directly rotates the miniature without native item changes', async t => {
+  const {mock,mini,knob} = await fixture(t);
+  assert.equal(knob.type,'BILLBOARD');assert.equal(knob.image.width,48);assert.equal(knob.image.height,48);
+  assert.equal(knob.locked,true);assert.equal(mock.activeMode,`${KEY}/rotate`);
+  const event=pointerPosition=>({pointerPosition});
+  mock.mode.onToolDown({}, {target:knob,pointerPosition:knob.position});
+  mock.mode.onToolDragStart({},event(knob.position));
+  await mock.mode.onToolDragMove({},event({x:mini.position.x+108,y:mini.position.y}));
+  assert.equal(mock.shared[0].metadata[KEY].yaw,90);
+  assert.ok(mock.shared[0].image.url.endsWith('warrior-18.png'));
+  assert.deepEqual(mock.shared[0].position,mini.position);
+  await mock.mode.onToolUp({},event({x:mini.position.x,y:mini.position.y+108}));
+  assert.equal(mock.shared[0].metadata[KEY].yaw,180);
+  assert.equal(mock.shared.length,1);
+});
+test('canceling a direct rotation restores the original orientation', async t => {
+  const {mock,mini,knob}=await fixture(t);
+  mock.mode.onToolDown({}, {target:knob,pointerPosition:knob.position});
+  await mock.mode.onToolDragMove({}, {pointerPosition:{x:mini.position.x+108,y:mini.position.y}});
+  assert.equal(mock.shared[0].metadata[KEY].yaw,90);
+  await mock.mode.onToolDragCancel();
+  assert.equal(mock.shared[0].metadata[KEY].yaw,0);
+});
+test('the rotation mode leaves normal items to native movement and preserves empty-space map panning', async t => {
+  const {mock,mini,knob}=await fixture(t);
+  assert.equal(mock.mode.onToolClick({}, {target:knob}),false);
+  assert.equal(mock.mode.onToolClick({}, {target:mini}),true);
+  const filter=mock.mode.preventDrag.target[0];
+  assert.equal(filter.operator,'!=');assert.equal(filter.value,'handle');
+  mock.mode.onToolDragStart({}, {pointerPosition:{x:100,y:100}});
+  await mock.mode.onToolDragMove({}, {pointerPosition:{x:180,y:140}});
+  await mock.mode.onToolDragEnd({}, {pointerPosition:{x:180,y:140}});
+  assert.deepEqual(mock.viewportPosition,{x:80,y:40});
+  assert.deepEqual(mock.shared[0].position,mini.position);
+  assert.equal(mock.shared[0].metadata[KEY].yaw,0);
+});

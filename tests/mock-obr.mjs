@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 export function createMock() {
   let sceneReady = true, shared = [], local = [], selection = [], tool;
+  let mode, activeMode, activeTool = 'rodeo.owlbear.tool/move', viewportPosition = {x:0,y:0};
   let role = 'GM', ownerOnly = false, canUpdate = true;
-  const events = { shared: new Set(), local: new Set(), player: new Set(), ready: new Set(), grid: new Set() };
+  const events = { shared: new Set(), local: new Set(), player: new Set(), ready: new Set(), grid: new Set(), tool: new Set() };
   const subscribe = key => cb => { events[key].add(cb); return () => events[key].delete(cb); };
   const emit = key => { const value = key === 'shared' ? shared : key === 'local' ? local : key === 'ready' ? sceneReady : { role, selection }; for (const cb of events[key]) cb(structuredClone(value)); };
   const api = key => ({
@@ -24,8 +25,11 @@ export function createMock() {
       select: async ids => { selection = ids; emit('player'); }, onChange: subscribe('player') },
     scene: { isReady: async () => sceneReady, onReadyChange: subscribe('ready'),
       grid: { getDpi: async () => 150, onChange: subscribe('grid') }, items: api('shared'), local: api('local') },
-    tool: { create: async v => { tool = v; }, remove: async () => { tool = null; } },
-    viewport: { getWidth: async () => 1000, getHeight: async () => 800, inverseTransformPoint: async p => p },
+    tool: { create: async v => { tool = v; }, remove: async () => { tool = null; },
+      createMode: async v => { mode=v; }, removeMode: async () => { mode=null; },
+      getActiveTool:async()=>activeTool,getActiveToolMode:async()=>activeMode,
+      activateMode:async(toolId,modeId)=>{activeTool=toolId;activeMode=modeId;},onToolChange:subscribe('tool') },
+    viewport: { getWidth: async () => 1000, getHeight: async () => 800, inverseTransformPoint: async p => p, transformPoint:async p=>p,getPosition:async()=>({...viewportPosition}),setPosition:async p=>{viewportPosition={...p};} },
     notification: { show: async message => { throw Error(message); } },
   };
   function builder(type, image, grid) {
@@ -33,7 +37,8 @@ export function createMock() {
     const proxy = new Proxy({}, { get: (_, key) => key === 'build' ? () => structuredClone(item) : value => { item[key] = value; return proxy; } });
     return proxy;
   }
-  return { obr, builders: { buildImage: (image, grid) => builder('IMAGE',image,grid), buildShape: () => builder('SHAPE') },
+  return { obr, builders: { buildImage: (image, grid) => builder('IMAGE',image,grid), buildShape: () => builder('SHAPE'), buildBillboard: (image,grid) => builder('BILLBOARD',image,grid) },
+    get mode(){return mode;},get activeMode(){return activeMode;},get viewportPosition(){return viewportPosition;},
     get shared() { return structuredClone(shared); }, get local() { return structuredClone(local); }, get tool() { return tool; },
     nativeDrag(id, pos) { local.find(i => i.id === id).position = structuredClone(pos); },
     async rotateHandle(id, rotation) { await obr.scene.local.updateItems([id], drafts => drafts.forEach(d => d.rotation = rotation)); },
