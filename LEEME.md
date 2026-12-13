@@ -28,4 +28,4 @@ npm run dev
 
 Las pruebas automáticas comprueban las 72 vistas, el GLB, el giro completo, las rutas bajo subdirectorios, selección y limpieza de controles, movimiento, cambio de escena y la prevención de giros duplicados entre clientes. Las pruebas del controlador usan un adaptador del SDK; no sustituyen la comprobación dentro de una sala real con dos clientes.
 
-El aro utiliza elementos locales nativos de Owlbear y no crea una capa HTML sobre el mapa. El botón de giro mantiene una zona de agarre de 48 píxeles al hacer zoom y recibe eventos de arrastre directamente. Solo ese botón acepta el ratón; el resto del círculo permite pulsar a través.
+El aro es un elemento local sin captura de ratón. El botón dorado usa una ventana transparente de solo 64 × 64 píxeles encima de la miniatura. Recibe el arrastre directamente y precarga las 72 vistas. El resto del mapa conserva sus controles normales. El control gris nativo de Owlbear sigue siendo un giro 2D; para ver las caras 3D durante el gesto se utiliza el botón dorado.
