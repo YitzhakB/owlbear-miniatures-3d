@@ -1,6 +1,6 @@
 {
   "name": "Miniatures 3D",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "manifest_version": 1,
   "description": "Miniaturas con giro de 360°. Un botón para añadir y un aro para orientar, sin paneles.",
   "author": "DND",
