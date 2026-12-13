@@ -1,9 +1,9 @@
 {
   "name": "Miniatures 3D",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "manifest_version": 1,
   "description": "Miniaturas con giro de 360°. Un botón para añadir y un aro para orientar, sin paneles.",
   "author": "DND",
-  "icon": "icon.svg",
-  "background_url": "background.html"
+  "icon": "/owlbear-miniatures-3d/icon.svg",
+  "background_url": "/owlbear-miniatures-3d/background.html"
 }
