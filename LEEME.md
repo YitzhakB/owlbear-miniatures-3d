@@ -2,7 +2,7 @@
 
 Miniatura estática con giro de 360°, sin panel de control. La extensión añade un botón en la barra de herramientas: al pulsarlo coloca un guerrero en el centro de la vista y conserva la herramienta activa.
 
-Selecciona una miniatura para mostrar su aro dorado. Arrastra el pequeño punto alrededor del aro para cambiar su orientación. Arrastra la ficha para moverla y usa el fondo con los controles habituales de Owlbear. El aro solo lo ve quien selecciona la ficha. La orientación y posición se comparten con el resto de la sala.
+Selecciona una miniatura para mostrar su aro dorado. Arrastra el botón de giro alrededor del aro para cambiar su orientación. Arrastra la ficha para moverla y usa el fondo con los controles habituales de Owlbear. El aro solo lo ve quien selecciona la ficha. La orientación y posición se comparten con el resto de la sala.
 
 Owlbear muestra 72 vistas transparentes del mismo modelo GLB (pasos de 5°); la demostración web renderiza el modelo en 3D. No hay animación ni cámara 3D en el mapa. El archivo GLB de prueba está incluido en `public/guerrero-prueba.glb`.
 
@@ -28,4 +28,4 @@ npm run dev
 
 Las pruebas automáticas comprueban las 72 vistas, el GLB, el giro completo, las rutas bajo subdirectorios, selección y limpieza de controles, movimiento, cambio de escena y la prevención de giros duplicados entre clientes. Las pruebas del controlador usan un adaptador del SDK; no sustituyen la comprobación dentro de una sala real con dos clientes.
 
-El aro utiliza elementos locales nativos de Owlbear y no crea una capa HTML sobre el mapa. Solo el pequeño punto acepta el ratón; el resto del círculo permite pulsar a través.
+El aro utiliza elementos locales nativos de Owlbear y no crea una capa HTML sobre el mapa. El botón de giro mantiene una zona de agarre de 48 píxeles al hacer zoom y recibe eventos de arrastre directamente. Solo ese botón acepta el ratón; el resto del círculo permite pulsar a través.
