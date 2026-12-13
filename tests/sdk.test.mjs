@@ -81,7 +81,7 @@ test('a native drag with no local change event is still applied to the model', a
 test('dragging the large screen-space knob directly rotates the miniature without native item changes', async t => {
   const {mock,mini,knob} = await fixture(t);
   assert.equal(knob.type,'BILLBOARD');assert.equal(knob.image.width,48);assert.equal(knob.image.height,48);
-  assert.equal(knob.locked,true);assert.equal(mock.activeMode,`${KEY}/rotate`);
+  assert.equal(knob.locked,false);assert.equal(mock.activeMode,`${KEY}/rotate`);
   const event=pointerPosition=>({pointerPosition});
   mock.mode.onToolDown({}, {target:knob,pointerPosition:knob.position});
   mock.mode.onToolDragStart({},event(knob.position));
