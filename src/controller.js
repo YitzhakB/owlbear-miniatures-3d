@@ -4,7 +4,7 @@ import { KEY, CONTROL, normalize, frameIndex, framePath, isMini, tokenPatch, rin
 // the selection ring and its draggable handle exist on the current client.
 export async function install(obr, { buildImage, buildShape, buildBillboard }, base) {
   let ready = false, epoch = 0, items = [], selection = [], dpi = 150;
-  let role = 'PLAYER', canUpdate = false, ownerOnly = true;
+  let role = 'PLAYER', canUpdate = false, ownerOnly = true, viewScale=1;
   let control = null, syncing = false, stopped = false, busyAdding = false;
   let syncTimer, settleTimer, pendingYaw = null, writingYaw = null, polling = false;
   let gesture = null, panGesture = null;
@@ -45,7 +45,8 @@ export async function install(obr, { buildImage, buildShape, buildBillboard }, b
     try {
       const mini = selectedMini();
       if (!mini || !editable(mini) || mini.visible === false) { await clearControls(); return; }
-      const geo = ringGeometry(mini, dpi);
+      viewScale=await obr.viewport.getScale();
+      const geo = ringGeometry(mini, dpi, viewScale);
       if (control?.miniId !== mini.id) {
         await clearControls();
         if (!isActive() || epoch !== version) return;
@@ -53,7 +54,7 @@ export async function install(obr, { buildImage, buildShape, buildBillboard }, b
           .fillOpacity(0).strokeColor('#e8bb72').strokeWidth(2).strokeOpacity(.85)
           .locked(true).disableHit(true).metadata({ [CONTROL]: { miniId: mini.id, part: 'ring' } }).build();
         const handle = buildBillboard({url:url('rotate.svg'),width:48,height:48,mime:'image/svg+xml'},
-          {dpi,offset:{x:24,y:24}}).name('Arrastra para girar la miniatura')
+          {dpi,offset:{x:24,y:24}}).name('Arrastra a los lados para girar la miniatura')
           .position(geo.handle).layer('CONTROL').disableAutoZIndex(true).zIndex(1001)
           .locked(false).disableHit(false).metadata({ [CONTROL]: { miniId: mini.id, part: 'handle' } }).build();
         await activateRotationMode();
@@ -119,7 +120,7 @@ export async function install(obr, { buildImage, buildShape, buildBillboard }, b
     const mini = items.find(i => i.id === control.miniId);
     if (!mini || !editable(mini)) return false;
     clearTimeout(settleTimer);
-    gesture = { miniId:mini.id, initialYaw:Number(mini.metadata[KEY].yaw)||0, version:epoch };
+    gesture = { miniId:mini.id, initialYaw:Number(mini.metadata[KEY].yaw)||0, startPointer:{...event.pointerPosition}, startHandle:{...control.expected}, viewScale, version:epoch };
     control.dragging = true;
     return true;
   }
@@ -128,10 +129,9 @@ export async function install(obr, { buildImage, buildShape, buildBillboard }, b
     if (!drag || !current || drag.version !== epoch) return;
     const mini = items.find(i => i.id === drag.miniId);
     if (!mini || !editable(mini)) return;
-    if (Math.hypot(event.pointerPosition.x-mini.position.x,event.pointerPosition.y-mini.position.y)<1) return;
-    const yaw = pointerYaw(mini.position,event.pointerPosition);
-    const radius = ringGeometry(mini,dpi).radius, a=yaw*Math.PI/180;
-    const point = {x:mini.position.x+Math.sin(a)*radius,y:mini.position.y-Math.cos(a)*radius};
+    const distance = (event.pointerPosition.x-drag.startPointer.x)*drag.viewScale;
+    const yaw = normalize(drag.initialYaw + distance*.75);
+    const point = {x:drag.startHandle.x+event.pointerPosition.x-drag.startPointer.x,y:drag.startHandle.y};
     current.expected=point; current.expectedRotation=0;
     pendingYaw={id:mini.id,yaw,version:epoch};
     // Pointer events directly change the model. The knob is visual feedback;
@@ -165,7 +165,7 @@ export async function install(obr, { buildImage, buildShape, buildBillboard }, b
     icons:[{icon:url('icon.svg'),label:'Mover y girar miniaturas 3D',filter:{activeTools:[MOVE]}}],
     // Everything except our own knob uses Owlbear's normal move/rotate behavior.
     preventDrag:{target:[{key:['metadata',CONTROL,'part'],value:'handle',operator:'!='}]},
-    cursors:[{cursor:'grab',filter:{target:[{key:['metadata',CONTROL,'part'],value:'handle'}]}}],
+    cursors:[{cursor:'ew-resize',filter:{target:[{key:['metadata',CONTROL,'part'],value:'handle'}]}}],
     onToolClick:(_,event)=>event.target?.id===control?.handleId ? false : true,
     onToolDown:(_,event)=>{beginRotation(event);},
     onToolDragStart:(_,event)=>{
@@ -294,7 +294,7 @@ export async function install(obr, { buildImage, buildShape, buildBillboard }, b
       if (version !== epoch || !isActive()) return;
       const mini = buildImage({ url: url(framePath(0)), width: 512, height: 512, mime: 'image/png' },
         { dpi: 206, offset: { x: 256, y: 389 } })
-        .name('Guerrero 3D').description('Miniatura 3D. Selecciónala y arrastra el punto dorado para girarla.')
+        .name('Guerrero 3D').description('Miniatura 3D. Selecciónala y arrastra el botón situado arriba hacia los lados para girarla.')
         .position(center).layer('CHARACTER').metadata({ [KEY]: { yaw: 0, version: 2 } }).build();
       await obr.scene.items.addItems([mini]);
       await obr.player.select([mini.id]);
