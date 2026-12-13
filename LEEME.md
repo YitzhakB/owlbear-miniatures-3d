@@ -2,7 +2,7 @@
 
 Miniatura estática con giro de 360°, sin panel de control. La extensión añade un botón en la barra de herramientas: al pulsarlo coloca un guerrero en el centro de la vista y conserva la herramienta activa.
 
-Selecciona una miniatura para mostrar su aro dorado. Arrastra el botón de giro alrededor del aro para cambiar su orientación. Arrastra la ficha para moverla y usa el fondo con los controles habituales de Owlbear. El aro solo lo ve quien selecciona la ficha. La orientación y posición se comparten con el resto de la sala.
+Selecciona una miniatura para mostrar su aro dorado. Arrastra hacia los lados el botón de giro situado encima de la figura para cambiar su orientación. Arrastra la ficha para moverla y usa el fondo con los controles habituales de Owlbear. El aro solo lo ve quien selecciona la ficha. La orientación y posición se comparten con el resto de la sala.
 
 Owlbear muestra 72 vistas transparentes del mismo modelo GLB (pasos de 5°); la demostración web renderiza el modelo en 3D. No hay animación ni cámara 3D en el mapa. El archivo GLB de prueba está incluido en `public/guerrero-prueba.glb`.
 
