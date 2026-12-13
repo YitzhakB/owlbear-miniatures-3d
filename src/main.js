@@ -42,3 +42,5 @@ $('board').addEventListener('wheel',e=>{
   panX=x-(x-panX)*next/zoom; panY=y-(y-panY)*next/zoom; zoom=next; place();
 },{passive:false});
 place();
+
+window.addEventListener('message',event=>{if(event.origin!==location.origin||event.source!==$('knob').contentWindow||event.data?.type!=='miniatures-live-angle')return;if(event.data.phase==='move')$('piece').dataset.liveUpdates=String((Number($('piece').dataset.liveUpdates)||0)+1);yaw=normalize(Number(event.data.yaw)||0);place();});
