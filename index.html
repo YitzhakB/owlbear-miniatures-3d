@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Miniatures 3D</title></head>
+<body>
+  <main id="board" aria-label="Prueba de miniatura 3D">
+    <div id="grid"></div>
+    <div id="piece" role="button" tabindex="0" aria-label="Seleccionar y mover guerrero 3D"><canvas id="mini"></canvas></div>
+    <div id="ring" hidden><button id="knob" aria-label="Arrastra para girar la miniatura"></button></div>
+    <p id="hint">Selecciona la ficha · Punto dorado: girar · Fondo: mover mapa</p>
+    <output id="status" aria-live="polite"></output>
+  </main>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
