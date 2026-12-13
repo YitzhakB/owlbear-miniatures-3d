@@ -55,7 +55,7 @@ export async function install(obr, { buildImage, buildShape, buildBillboard }, b
         const handle = buildBillboard({url:url('rotate.svg'),width:48,height:48,mime:'image/svg+xml'},
           {dpi,offset:{x:24,y:24}}).name('Arrastra para girar la miniatura')
           .position(geo.handle).layer('CONTROL').disableAutoZIndex(true).zIndex(1001)
-          .locked(true).disableHit(false).metadata({ [CONTROL]: { miniId: mini.id, part: 'handle' } }).build();
+          .locked(false).disableHit(false).metadata({ [CONTROL]: { miniId: mini.id, part: 'handle' } }).build();
         await activateRotationMode();
         control = { miniId: mini.id, ringId: ring.id, handleId: handle.id, expected: geo.handle, expectedRotation: 0, rotationAnchor: null, dragging: false };
         await obr.scene.local.addItems([ring, handle]);
