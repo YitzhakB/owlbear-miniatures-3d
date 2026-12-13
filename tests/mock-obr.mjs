@@ -29,7 +29,7 @@ export function createMock() {
       createMode: async v => { mode=v; }, removeMode: async () => { mode=null; },
       getActiveTool:async()=>activeTool,getActiveToolMode:async()=>activeMode,
       activateMode:async(toolId,modeId)=>{activeTool=toolId;activeMode=modeId;},onToolChange:subscribe('tool') },
-    viewport: { getWidth: async () => 1000, getHeight: async () => 800, inverseTransformPoint: async p => p, transformPoint:async p=>p,getPosition:async()=>({...viewportPosition}),setPosition:async p=>{viewportPosition={...p};} },
+    viewport: { getWidth: async () => 1000, getHeight: async () => 800, inverseTransformPoint: async p => p, transformPoint:async p=>p,getScale:async()=>1,getPosition:async()=>({...viewportPosition}),setPosition:async p=>{viewportPosition={...p};} },
     notification: { show: async message => { throw Error(message); } },
   };
   function builder(type, image, grid) {
