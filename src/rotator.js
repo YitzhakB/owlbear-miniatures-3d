@@ -1,11 +1,11 @@
 import OBR from '@owlbear-rodeo/sdk';
-import { KEY, framePath, normalize, isMini } from './core.js';
+import { KEY, DEFAULT_MODEL, framePath, normalize, isMini } from './core.js';
 import { createLiveRotation } from './live-rotation.js';
 import { applyRotation } from './apply-rotation.js';
 const params=new URLSearchParams(location.search), token=params.get('token'), demo=params.get('demo')==='1';
 const button=document.getElementById('rotor'), output=document.getElementById('angle');
-let yaw=0, drag=null, connected=demo;
-const frame=angle=>new URL(framePath(angle),location.href).href;
+let yaw=0, drag=null, connected=demo, model=demo?DEFAULT_MODEL:'warrior';
+const frame=angle=>new URL(framePath(angle,model),location.href).href;
 const images=new Map();
 function preload(angle) {
   const url=frame(angle);if(images.has(url))return images.get(url);
@@ -47,7 +47,7 @@ button.addEventListener('pointerup',event=>{if(!drag||event.pointerId!==drag.id)
 button.addEventListener('pointercancel',()=>{if(!drag)return;const initial=drag.yaw;drag=null;display(initial);void commit(initial);});
 button.addEventListener('keydown',event=>{if(!connected||!['ArrowLeft','ArrowRight'].includes(event.key))return;event.preventDefault();display(yaw+(event.key==='ArrowRight'?5:-5));void commit(yaw);});
 if(OBR.isAvailable&&!demo)OBR.onReady(async()=>{
-  try {const [mini]=await OBR.scene.items.getItems([token]);if(!isMini(mini))throw Error('Selecciona una miniatura 3D.');display(Number(mini.metadata[KEY].yaw)||0);connected=true;
+  try {const [mini]=await OBR.scene.items.getItems([token]);if(!isMini(mini))throw Error('Selecciona una miniatura 3D.');model=mini.metadata[KEY].model||'warrior';display(Number(mini.metadata[KEY].yaw)||0);connected=true;
     OBR.scene.items.onChange(items=>{const item=items.find(i=>i.id===token);if(item&&!drag&&!live.busy)display(Number(item.metadata[KEY]?.yaw)||0);});
     void warm();
   }catch(error){report(error);}

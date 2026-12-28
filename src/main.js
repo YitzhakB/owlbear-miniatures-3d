@@ -1,7 +1,7 @@
 import './style.css';
-import { makeStage } from './model.js';
-import { normalize, pointerYaw } from './core.js';
-const $ = id => document.getElementById(id), stage = makeStage($('mini'));
+import { makeFrameStage } from './frame-stage.js';
+import { DEFAULT_MODEL, normalize, pointerYaw } from './core.js';
+const $ = id => document.getElementById(id), stage = makeFrameStage($('mini'),DEFAULT_MODEL);
 let yaw = 0, zoom = 1, px = 0, py = 0, panX = 0, panY = 0, drag = null, selected = true;
 function place() {
   const board = $('board'), x = board.clientWidth / 2 + panX + px * zoom, y = board.clientHeight / 2 + panY + py * zoom;
@@ -15,7 +15,7 @@ function place() {
   $('grid').style.backgroundSize = `${144 * zoom}px ${144 * zoom}px`;
   $('grid').style.backgroundPosition = `${panX}px ${panY}px`;
   stage.size(360 * zoom, 360 * zoom); stage.render(yaw);
-  $('piece').setAttribute('aria-label', `Guerrero 3D, orientación ${Math.round(yaw)} grados`);
+  $('piece').setAttribute('aria-label', `Chibi 3D, orientación ${Math.round(yaw)} grados`);
 }
 new ResizeObserver(place).observe($('board'));
 $('board').addEventListener('pointerdown', e => {

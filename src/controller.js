@@ -1,4 +1,4 @@
-import { KEY, CONTROL, isMini, framePath, tokenPatch, ringGeometry } from './core.js';
+import { KEY, CONTROL, DEFAULT_MODEL, isMini, framePath, tokenPatch, ringGeometry } from './core.js';
 
 // The scene only contains the miniature and a non-interactive selection ring.
 // A small HTML rotor above it receives real DOM pointer events independently
@@ -46,7 +46,7 @@ export async function install(obr, { buildImage, buildShape }, base) {
       // That would break a pointer capture in the middle of a live rotation.
       if(!previous||Math.hypot(previous.x-anchor.x,previous.y-anchor.y)>.75) {
         controls.anchor={...anchor};
-        const rotor=new URL('rotator.html',base);rotor.searchParams.set('token',mini.id);rotor.searchParams.set('v','0.4.1');
+        const rotor=new URL('rotator.html',base);rotor.searchParams.set('token',mini.id);rotor.searchParams.set('v','0.5.0');
         await obr.popover.open({id:ROTOR,url:rotor.href,width:64,height:64,
           anchorReference:'POSITION',anchorPosition:{left:anchor.x,top:anchor.y},
           anchorOrigin:{horizontal:'CENTER',vertical:'CENTER'},transformOrigin:{horizontal:'CENTER',vertical:'CENTER'},
@@ -99,9 +99,9 @@ export async function install(obr, { buildImage, buildShape }, base) {
       const version=epoch;
       const center=await obr.viewport.inverseTransformPoint({x:(await obr.viewport.getWidth())/2,y:(await obr.viewport.getHeight())/2});
       if(version!==epoch||!ready)return;
-      const mini=buildImage({url:url(framePath(0)),width:512,height:512,mime:'image/png'}, {dpi:206,offset:{x:256,y:389}})
-        .name('Guerrero 3D').description('Arrastra el botón dorado de arriba para ver el giro 3D en vivo.')
-        .position(center).layer('CHARACTER').metadata({[KEY]:{yaw:0,version:4}}).build();
+      const mini=buildImage({url:url(framePath(0,DEFAULT_MODEL)),width:512,height:512,mime:'image/png'}, {dpi:206,offset:{x:256,y:389}})
+        .name('Chibi 3D').description('Arrastra el botón dorado de arriba para ver el giro 3D en vivo.')
+        .position(center).layer('CHARACTER').metadata({[KEY]:{yaw:0,model:DEFAULT_MODEL,version:4}}).build();
       await obr.scene.items.addItems([mini]);await obr.player.select([mini.id]);
     }finally{adding=false;}
   }
