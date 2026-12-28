@@ -46,7 +46,7 @@ export async function install(obr, { buildImage, buildShape }, base) {
       // That would break a pointer capture in the middle of a live rotation.
       if(!previous||Math.hypot(previous.x-anchor.x,previous.y-anchor.y)>.75) {
         controls.anchor={...anchor};
-        const rotor=new URL('rotator.html',base);rotor.searchParams.set('token',mini.id);rotor.searchParams.set('v','0.4.0');
+        const rotor=new URL('rotator.html',base);rotor.searchParams.set('token',mini.id);rotor.searchParams.set('v','0.4.1');
         await obr.popover.open({id:ROTOR,url:rotor.href,width:64,height:64,
           anchorReference:'POSITION',anchorPosition:{left:anchor.x,top:anchor.y},
           anchorOrigin:{horizontal:'CENTER',vertical:'CENTER'},transformOrigin:{horizontal:'CENTER',vertical:'CENTER'},
